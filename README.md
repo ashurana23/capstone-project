@@ -16,6 +16,8 @@ python part_a_clean.py
 python build_db.py
 python run_queries.py
 python part_b_reconcile.py
+python part_c_stats.py
+pytest -q tests/test_charts.py > outputs/pytest_charts.txt
 ```
 
 ## Part A answers
@@ -49,3 +51,61 @@ In outputs/engine_comparison.csv, on our small tables (2,388 subscribers and 14,
 4. not_null_name: Prevents saving a customer with a missing name; without it, name filters like q01_filter silently skip the row and care-desk screens show blank customer names.
 
 5. fk_unknown_subscriber: Prevents creating a ticket for a subscriber who does not exist (S9999); without it, orphan tickets inflate overall ticket counts while disappearing from customer-level feature tables like q09_features.
+
+## Part C answers
+### C-1
+T1 (One-sample t-test):
+
+H0: The true average ticket resolution time is 24 hours.
+H1: The true average ticket resolution time is not 24 hours.
+Why this test: We are comparing one group's average (3,492 closed tickets) against a single target number (24 hours), not comparing two groups or counting categories.
+Decision (reject_H0, t = 7.30, p = 3.44e-13): Tickets actually average 26.07 hours, so the care desk is missing its 24-hour promise and the gap is real, not luck.
+
+T2 (Two-sample t-test):
+
+H0: Weekday tickets and weekend tickets take the same average time to close.
+H1: Weekday tickets and weekend tickets have different average resolution times.
+Why this test: We are comparing the averages of two separate, unrelated groups (weekday tickets vs. weekend tickets), not the same people tested twice and not 3+ groups.
+Decision (fail_to_reject_H0, t = -1.34, p = 0.180): We have no strong proof that weekend tickets are slower or faster than weekday tickets—any small gap looks like normal randomness.
+
+T3 (Paired t-test):
+
+H0: Training made zero average difference to each agent's resolution time (before - after = 0).
+H1: Training changed each agent's average resolution time.
+Why this test: We measured the exact same 30 agents twice (before and after training), so each agent's before and after numbers come as a linked pair.
+Decision (reject_H0, t = 4.82, p = 4.19e-05): The training worked—the same agents solved tickets noticeably faster afterward.
+
+T4 (One-way ANOVA):
+
+H0: Bengaluru, Delhi, Hyderabad, and Mumbai all have the same average resolution time.
+H1: At least one of those four metro cities has a different average resolution time.
+Why this test: We are comparing averages across four groups at once; running lots of separate two-city tests would increase false alarms, while ANOVA checks all four together.
+Decision (reject_H0, F = 12.38, p = 4.96e-08): Wait times truly differ across cities—for instance, Hyderabad averages 30.12 hours while Bengaluru averages 23.55 hours.
+
+T5 (Chi-square test of independence):
+
+H0: Which channel customers use (app, call, store) does not depend on which metro city they live in.
+H1: Channel choice depends on the metro city.
+Why this test: Both city and channel are categories rather than numbers like hours, so we must test a count table of tickets instead of comparing averages.
+Decision (reject_H0, chi2 = 42.39, p = 1.54e-07): Customers in different cities prefer different support channels, so staffing across app, call, and store teams should be tailored by city.
+
+
+### C-2
+From outputs/error_rates.csv, when the true average really is 24 hours, the Type I error rate (false alarm rate—saying the team broke the 24-hour promise when they actually met it) is 0.0685 (6.85%) at sample size 40 and 0.0555 (5.55%) at sample size 160. When the true average slips to 28 hours, power (the chance of catching that real slowdown) is only 0.26 (26%) at 40 tickets—meaning we miss a real 4-hour delay 74% of the time—versus 0.8915 (89.15%) at 160 tickets. Moving from 40 to 160 tickets per study gives us reliable detection power, at the cost of checking 120 extra tickets (4x the review effort) each time we run the study.
+
+### C-3
+chart_city_bar:
+Audience: City care managers and regional operations leads.
+Message: Hyderabad has the slowest average ticket resolution at 30.1 hours, while Bengaluru is fastest at 23.5 hours.
+Why this chart fits: A bar chart starting at 0 lets managers compare city averages side by side accurately without visual distortion.
+chart_resolution_hist:
+Audience: Care desk supervisors and quality analysts.
+Message: Most tickets close fast with a median of 21.9 hours, but a long tail of very slow tickets pulls the mean up to 26.1 hours.
+Why this chart fits: A histogram shows the full spread and skew of ticket times, exposing the slow right tail that a single average hides.
+chart_corr_heatmap:
+Audience: Analytics and churn-modeling team.
+Message: retention_offer_declined has the strongest linear correlation with churned at r = 0.82.
+Why this chart fits: A color-coded heatmap puts every feature-pair correlation in one view so strong predictors—and suspicious data leaks—stand out immediately.
+
+### C-4
+From outputs/outliers.csv, I would choose the iqr rule with multiplier 1.5, which sends 160 slow tickets for manual review. A looser rule (iqr 1.0) would send 254 tickets (94 extra tickets), wasting supervisor time on borderline delays that are fairly normal. A stricter rule (iqr 3.0 with 34 tickets, or zscore 3 with 64 tickets) cuts the workload, but would miss 126 (or 96) genuinely slow tickets—especially because our right-skewed wait times stretch the standard deviation and hide slow tickets from zscore.    

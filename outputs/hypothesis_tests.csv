@@ -1,0 +1,6 @@
+test_id,description,statistic,df,p_value,decision
+T1,mean resolution time equals 24 hours,7.304176284104493,3491,3.439193180554254e-13,reject_H0
+T2,weekday and weekend mean resolution time are equal,-1.3413185632874682,3490,0.17990432259572073,fail_to_reject_H0
+T3,mean before-after difference is 0,4.818961631162931,29,4.19496826879885e-05,reject_H0
+T4,mean resolution time equal in four metros,12.381246932660213,3,4.9639262232253955e-08,reject_H0
+T5,channel mix does not depend on city,42.39083903174848,6,1.53930138850566e-07,reject_H0
